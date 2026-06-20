@@ -56,10 +56,17 @@ function take_error(errptr::Ptr{Cchar})
   return s
 end
 
+"""
+    setup(; log_level=get(ENV, "TURSO_LOG", nothing)) -> (StatusCode, err_ptr)
+
+Global one-time Turso initialization. Called automatically from `Turso.__init__`;
+do not invoke again from user code.
+"""
 function setup(; log_level::Union{Nothing,AbstractString}=get(ENV, "TURSO_LOG", nothing))
-  lvl = log_level === nothing ? Cstring(C_NULL) : Base.unsafe_convert(Cstring, Base.cconvert(Cstring, log_level))
-  err = Ref{Ptr{Cchar}}(C_NULL)
-  GC.@preserve log_level begin
+  clvl = log_level === nothing ? nothing : Base.cconvert(Cstring, String(log_level))
+  lvl  = clvl === nothing ? Cstring(C_NULL) : Base.unsafe_convert(Cstring, clvl)
+  err  = Ref{Ptr{Cchar}}(C_NULL)
+  GC.@preserve clvl begin
     cfg = turso_config_t(C_NULL, lvl)
     code = ccall((:turso_setup, libturso), Cint,
                  (Ptr{turso_config_t}, Ptr{Ptr{Cchar}}), Ref(cfg), err)
