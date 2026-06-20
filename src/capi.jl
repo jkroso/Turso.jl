@@ -124,4 +124,61 @@ database_deinit(db::Ptr{Cvoid}) =
 connection_deinit(conn::Ptr{Cvoid}) =
   ccall((:turso_connection_deinit, libturso), Cvoid, (Ptr{Cvoid},), conn)
 
+function prepare_single(conn::Ptr{Cvoid}, sql::AbstractString)
+  csql = Base.cconvert(Cstring, String(sql))
+  stmt = Ref{Ptr{Cvoid}}(C_NULL)
+  err  = Ref{Ptr{Cchar}}(C_NULL)
+  GC.@preserve csql begin
+    code = ccall((:turso_connection_prepare_single, libturso), Cint,
+                 (Ptr{Cvoid}, Cstring, Ptr{Ptr{Cvoid}}, Ptr{Ptr{Cchar}}),
+                 conn, Base.unsafe_convert(Cstring, csql), stmt, err)
+  end
+  return StatusCode(code), stmt[], err[]
+end
+
+function statement_step(stmt::Ptr{Cvoid})
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = ccall((:turso_statement_step, libturso), Cint,
+               (Ptr{Cvoid}, Ptr{Ptr{Cchar}}), stmt, err)
+  return StatusCode(code), err[]
+end
+
+column_count(stmt::Ptr{Cvoid}) =
+  Int(ccall((:turso_statement_column_count, libturso), Int64, (Ptr{Cvoid},), stmt))
+
+row_value_kind(stmt::Ptr{Cvoid}, i0::Integer) =
+  ValueType(ccall((:turso_statement_row_value_kind, libturso), Cint,
+                  (Ptr{Cvoid}, Csize_t), stmt, Csize_t(i0)))
+
+row_value_int(stmt::Ptr{Cvoid}, i0::Integer) =
+  ccall((:turso_statement_row_value_int, libturso), Int64,
+        (Ptr{Cvoid}, Csize_t), stmt, Csize_t(i0))
+
+row_value_double(stmt::Ptr{Cvoid}, i0::Integer) =
+  ccall((:turso_statement_row_value_double, libturso), Float64,
+        (Ptr{Cvoid}, Csize_t), stmt, Csize_t(i0))
+
+# Copy BLOB/TEXT bytes out immediately (pointer valid only until next step/reset/finalize).
+function row_value_bytes(stmt::Ptr{Cvoid}, i0::Integer)
+  n = ccall((:turso_statement_row_value_bytes_count, libturso), Int64,
+            (Ptr{Cvoid}, Csize_t), stmt, Csize_t(i0))
+  n < 0 && return nothing
+  ptr = ccall((:turso_statement_row_value_bytes_ptr, libturso), Ptr{UInt8},
+              (Ptr{Cvoid}, Csize_t), stmt, Csize_t(i0))
+  ptr == C_NULL && return nothing
+  out = Vector{UInt8}(undef, n)
+  n > 0 && unsafe_copyto!(pointer(out), ptr, n)
+  return out
+end
+
+function statement_finalize(stmt::Ptr{Cvoid})
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = ccall((:turso_statement_finalize, libturso), Cint,
+               (Ptr{Cvoid}, Ptr{Ptr{Cchar}}), stmt, err)
+  return StatusCode(code), err[]
+end
+
+statement_deinit(stmt::Ptr{Cvoid}) =
+  ccall((:turso_statement_deinit, libturso), Cvoid, (Ptr{Cvoid},), stmt)
+
 end # module C
