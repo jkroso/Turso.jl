@@ -12,4 +12,5 @@ using Turso
   include("test_errors.jl")
   include("test_db.jl")
   include("test_query.jl")
+  include("test_bind.jl")
 end

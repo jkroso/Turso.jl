@@ -5,6 +5,7 @@ include("capi.jl")
 include("types.jl")
 include("db.jl")
 include("stmt.jl")
+include("bind.jl")
 
 """
     Turso.turso_version() -> String

@@ -93,7 +93,3 @@ end
 
 Base.IteratorSize(::Type{Query}) = Base.SizeUnknown()
 Base.eltype(::Type{Query}) = NamedTuple
-
-# Replaced with real implementations in Task 7.
-_reset!(s::Stmt) = nothing
-_bind_all!(s::Stmt, params) = (isempty(params) || error("parameter binding lands in Task 7"))

@@ -178,6 +178,13 @@ function statement_finalize(stmt::Ptr{Cvoid})
   return StatusCode(code), err[]
 end
 
+function statement_reset(stmt::Ptr{Cvoid})
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = ccall((:turso_statement_reset, libturso), Cint,
+               (Ptr{Cvoid}, Ptr{Ptr{Cchar}}), stmt, err)
+  return StatusCode(code), err[]
+end
+
 statement_deinit(stmt::Ptr{Cvoid}) =
   ccall((:turso_statement_deinit, libturso), Cvoid, (Ptr{Cvoid},), stmt)
 
