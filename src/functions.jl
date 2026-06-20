@@ -219,15 +219,15 @@ end
 # passed to C as the `context` (uintptr). `db.collations` roots entries; `Base.close`
 # unregisters and drops registry slots.
 
-function collation_trampoline(context::Csize_t, lptr::Ptr{UInt8}, llen::Csize_t,
-                              rptr::Ptr{UInt8}, rlen::Csize_t)::Int32
-  cmpf = _COLLATION_REGISTRY[Int(context)]
-  left  = unsafe_string(lptr, Int(llen))
-  right = unsafe_string(rptr, Int(rlen))
+function _collation_trampoline(context::Csize_t, lptr::Ptr{UInt8}, llen::Csize_t,
+                               rptr::Ptr{UInt8}, rlen::Csize_t)::Int32
   try
+    cmpf  = _COLLATION_REGISTRY[Int(context)]
+    left  = unsafe_string(lptr, Int(llen))
+    right = unsafe_string(rptr, Int(rlen))
     Int32(sign(cmpf(left, right)))
   catch
-    Int32(0)
+    Int32(0)   # never unwind a Julia error across the C boundary
   end
 end
 
@@ -241,7 +241,7 @@ function register_collation(db::DB, name::AbstractString, cmp)
   key = _next_key()
   _COLLATION_REGISTRY[key] = cmp
   db.collations[key] = name
-  cb = @cfunction(collation_trampoline, Int32, (Csize_t, Ptr{UInt8}, Csize_t, Ptr{UInt8}, Csize_t))
+  cb = @cfunction(_collation_trampoline, Int32, (Csize_t, Ptr{UInt8}, Csize_t, Ptr{UInt8}, Csize_t))
   code, err = C.register_collation(_conn(db), name, UInt(key), cb)
   check(code, err)
   return name
