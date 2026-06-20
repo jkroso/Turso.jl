@@ -20,7 +20,7 @@ function build()
   end
   run(`git -C $(srcdir) fetch --tags origin`)
   run(`git -C $(srcdir) checkout $(TURSO_REV)`)
-  run(`cargo build --release --manifest-path $(joinpath(srcdir, "Cargo.toml")) -p turso_sdk_kit`)
+  run(`cargo build --release --features fts --manifest-path $(joinpath(srcdir, "Cargo.toml")) -p turso_sdk_kit`)
 
   name  = libfilename()
   built = joinpath(srcdir, "target", "release", name)

@@ -105,6 +105,26 @@ Turso.enable_load_extension(db, true)
 Turso.load_extension(db, "/path/to/extension")
 ```
 
+## Full-Text Search (FTS)
+
+The native library is compiled with `--features fts`, which links in
+[tantivy](https://github.com/quickwit-oss/tantivy) and enables Turso's
+`USING fts` index method. Open a database with
+`experimental_features="index_method"` to use it:
+
+```julia
+db = Turso.DB(":memory:"; experimental_features="index_method")
+DBInterface.execute(db, "CREATE TABLE t(id INTEGER PRIMARY KEY, name TEXT)")
+DBInterface.execute(db, "INSERT INTO t(name) VALUES ('Copper Pipe')")
+DBInterface.execute(db, "CREATE INDEX ix ON t USING fts(name) WITH (tokenizer=\"ngram\")")
+collect(DBInterface.execute(db, "SELECT 1 FROM t WHERE fts_match(name, 'Copper')"))
+```
+
+The `fts` feature adds tantivy to the build (~1.5 min first compile; incremental
+rebuilds are fast). Omitting `--features fts` from the cargo invocation produces a
+smaller library but `CREATE INDEX … USING fts` will fail with "unknown module name
+'fts'".
+
 ## Limitations (v0.1.0)
 
 1. **Synchronous mode only** — async I/O is not exposed.
