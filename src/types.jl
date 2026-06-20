@@ -32,6 +32,9 @@ _next_key() = (_REG_COUNTER[] += 1; _REG_COUNTER[])
 # Julia state keyed by the `turso_agg_ctx_t*` pointer (created in init, freed in
 # final). Defined here so `Base.close` in db.jl can drop spec slots on close.
 const _AGG_SPECS = Dict{Int,NamedTuple{(:init,:step,:final),Tuple{Any,Any,Any}}}()
+# Entries are removed only by the aggregate `final` trampoline; an aggregation
+# aborted before `final` (query error/interrupt) leaks its entry and its
+# malloc'd ctx — `close` does NOT reclaim `_AGG_STATES`. Known v0.1.0 limitation.
 const _AGG_STATES = Dict{Ptr{Cvoid},Any}()
 
 # Collation registry: keys are the integer context passed to C; values are the

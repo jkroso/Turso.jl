@@ -99,6 +99,13 @@ Turso.enable_load_extension(db, true)
 Turso.load_extension(db, "/path/to/extension")
 ```
 
+## Limitations (v0.1.0)
+
+1. **Synchronous mode only** — async I/O is not exposed.
+2. **Single-threaded connection** — a `DB` must not be shared across threads or tasks concurrently; serialize access yourself.
+3. **No busy-timeout/retry in `transaction`** — a `BUSY` or `BUSY_SNAPSHOT` error under concurrent writers surfaces as a `TursoException` rather than being retried automatically.
+4. **Rust toolchain required at build time** — until a prebuilt JLL is published, `cargo` must be available to compile the native library.
+
 ## Installation
 
 The package is not yet registered. Install it from a local clone:

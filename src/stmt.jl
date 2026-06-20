@@ -94,3 +94,6 @@ end
 
 Base.IteratorSize(::Type{Query}) = Base.SizeUnknown()
 Base.eltype(::Type{Query}) = NamedTuple
+
+Base.close(q::Query) = close(q.stmt)
+DBInterface.close!(q::Query) = close(q.stmt)

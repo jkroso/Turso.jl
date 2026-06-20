@@ -242,7 +242,7 @@ end
 value_int(v::Int64)     = turso_value_t(Cint(Int(EXT_INTEGER)), v)
 value_float(v::Float64) = turso_value_t(Cint(Int(EXT_FLOAT)), reinterpret(Int64, v))
 value_null()            = turso_value_t(Cint(Int(EXT_NULL)), Int64(0))
-value_ptr(tag::ExtValueType, p::Ptr) = turso_value_t(Cint(Int(tag)), Int64(reinterpret(UInt64, p)))
+value_ptr(tag::ExtValueType, p::Ptr) = turso_value_t(Cint(Int(tag)), reinterpret(Int64, reinterpret(UInt64, p)))
 
 # context lives in the Julia registry; context_destructor is C_NULL, value_destructor
 # is a real cfunction so Turso can free our heap-allocated TEXT/BLOB results after copying.

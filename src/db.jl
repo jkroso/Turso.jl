@@ -1,9 +1,11 @@
 import DBInterface
 
+# A DB wraps one Turso connection which must NOT be used concurrently from
+# multiple threads/tasks — serialize access yourself (this mirrors Turso's C
+# contract and SQLite.jl).
 mutable struct DB
   db::Ptr{Cvoid}
   conn::Ptr{Cvoid}
-  lock::ReentrantLock
   @atomic closed::Bool
   path::String
   scalars::Dict{Int,Any}
@@ -31,7 +33,7 @@ mutable struct DB
       ccall((:turso_connection_set_busy_timeout_ms, libturso), Cvoid,
             (Ptr{Cvoid}, Int64), conn, Int64(busy_timeout))
     end
-    d = new(dbp, conn, ReentrantLock(), false, String(path),
+    d = new(dbp, conn, false, String(path),
             Dict{Int,Any}(), Dict{Int,Any}(), Dict{Int,Any}(), 0)
     finalizer(close, d)
     d

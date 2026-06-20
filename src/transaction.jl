@@ -7,7 +7,8 @@ function transaction(f, db::DB)
   catch
     try
       DBInterface.execute(db, "ROLLBACK")
-    catch
+    catch rollback_err
+      @warn "ROLLBACK failed; original error will be rethrown" exception=rollback_err
     end
     rethrow()
   end

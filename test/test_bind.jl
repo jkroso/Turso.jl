@@ -28,3 +28,15 @@ import DBInterface
   @test length(collect(DBInterface.execute(st, (1,)))) == 2
   close(db)
 end
+
+@testset "prepared TEXT/BLOB reuse" begin
+  db = DBInterface.connect(Turso.DB, ":memory:")
+  DBInterface.execute(db, "CREATE TABLE r (s TEXT, b BLOB)")
+  st = DBInterface.prepare(db, "INSERT INTO r VALUES (?, ?)")
+  DBInterface.execute(st, ("alpha", UInt8[0x01,0x02]))
+  DBInterface.execute(st, ("beta",  UInt8[0x03,0x04,0x05]))
+  rows = collect(DBInterface.execute(db, "SELECT s, b FROM r ORDER BY rowid"))
+  @test rows[1].s == "alpha" && rows[1].b == UInt8[0x01,0x02]
+  @test rows[2].s == "beta"  && rows[2].b == UInt8[0x03,0x04,0x05]
+  close(db)
+end

@@ -15,6 +15,7 @@ function executescript(db::DB, sql::AbstractString)
           c == C.TURSO_ROW && continue
           check(c, e)
         end
+        db.last_changes = C.statement_n_change(stmt)
       end
     finally
       C.statement_finalize(stmt)
