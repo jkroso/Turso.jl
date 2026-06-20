@@ -9,6 +9,7 @@ mutable struct DB
   scalars::Dict{Int,Any}
   aggregates::Dict{Int,Any}
   collations::Dict{Int,Any}
+  last_changes::Int64
 
   function DB(path::AbstractString=":memory:";
               vfs=nothing, experimental_features=nothing, busy_timeout=nothing)
@@ -31,7 +32,7 @@ mutable struct DB
             (Ptr{Cvoid}, Int64), conn, Int64(busy_timeout))
     end
     d = new(dbp, conn, ReentrantLock(), false, String(path),
-            Dict{Int,Any}(), Dict{Int,Any}(), Dict{Int,Any}())
+            Dict{Int,Any}(), Dict{Int,Any}(), Dict{Int,Any}(), 0)
     finalizer(close, d)
     d
   end

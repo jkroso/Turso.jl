@@ -14,3 +14,13 @@ import DBInterface
   @test n == 2
   close(db)
 end
+
+@testset "changes" begin
+    db = DBInterface.connect(Turso.DB, ":memory:")
+    DBInterface.execute(db, "CREATE TABLE c (x INTEGER)")
+    DBInterface.execute(db, "INSERT INTO c VALUES (1),(2),(3)")
+    @test Turso.changes(db) == 3
+    DBInterface.execute(db, "DELETE FROM c WHERE x > 1")
+    @test Turso.changes(db) == 2
+    close(db)
+end

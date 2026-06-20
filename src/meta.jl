@@ -7,19 +7,23 @@ function executescript(db::DB, sql::AbstractString)
     code, stmt, tail, err = C.prepare_first(conn, remaining)
     check(code, err)
     stmt == C_NULL && break
-    tail == 0 && (C.statement_finalize(stmt); C.statement_deinit(stmt); break)
     try
-      while true
-        c, e = C.statement_step(stmt)
-        c == C.TURSO_DONE && break
-        c == C.TURSO_ROW  && continue
-        check(c, e)
+      if tail != 0
+        while true
+          c, e = C.statement_step(stmt)
+          c == C.TURSO_DONE && break
+          c == C.TURSO_ROW && continue
+          check(c, e)
+        end
       end
     finally
       C.statement_finalize(stmt)
       C.statement_deinit(stmt)
     end
+    tail == 0 && break
     remaining = remaining[nextind(remaining, 0, tail + 1):end]
   end
-  db
+  return db
 end
+
+changes(db::DB) = db.last_changes

@@ -204,4 +204,7 @@ function prepare_first(conn::Ptr{Cvoid}, sql::AbstractString)
   return StatusCode(code), stmt[], Int(tail[]), err[]
 end
 
+statement_n_change(stmt::Ptr{Cvoid}) =
+    ccall((:turso_statement_n_change, libturso), Int64, (Ptr{Cvoid},), stmt)
+
 end # module C

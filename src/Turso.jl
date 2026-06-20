@@ -15,7 +15,7 @@ Return the semantic version of the linked Turso native library.
 """
 turso_version() = unsafe_string(ccall((:turso_version, libturso), Cstring, ()))
 
-export TursoException, DB, executescript
+export TursoException, DB, executescript, changes
 
 function __init__()
   code, err = C.setup()

@@ -72,6 +72,7 @@ function DBInterface.execute(s::Stmt, params=())
   ncol  = C.column_count(s.ptr)
   code, err = C.statement_step(s.ptr)  # eager first step: runs DDL/DML, fetches first row
   (code == C.TURSO_ROW || code == C.TURSO_DONE) || check(code, err)
+  s.db.last_changes = C.statement_n_change(s.ptr)
   Query(s, names, ncol, code)
 end
 
