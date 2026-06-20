@@ -9,6 +9,7 @@ include("bind.jl")
 include("meta.jl")
 include("tables.jl")
 include("transaction.jl")
+include("functions.jl")
 
 """
     Turso.turso_version() -> String
@@ -17,7 +18,7 @@ Return the semantic version of the linked Turso native library.
 """
 turso_version() = unsafe_string(ccall((:turso_version, libturso), Cstring, ()))
 
-export TursoException, DB, executescript, changes, transaction
+export TursoException, DB, executescript, changes, transaction, register_scalar_function
 
 function __init__()
   code, err = C.setup()

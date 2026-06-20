@@ -207,4 +207,64 @@ end
 statement_n_change(stmt::Ptr{Cvoid}) =
     ccall((:turso_statement_n_change, libturso), Int64, (Ptr{Cvoid},), stmt)
 
+# --- Custom scalar functions (turso.h extension value ABI) ---------------------
+#
+# Extension value types used by custom-function callbacks. DISTINCT from the row
+# `ValueType` enum above: these tag the `turso_value_t` passed to/returned from
+# a registered scalar function.
+@enum ExtValueType::Cint begin
+  EXT_NULL = 0
+  EXT_INTEGER = 1
+  EXT_FLOAT = 2
+  EXT_TEXT = 3
+  EXT_BLOB = 4
+  EXT_ERROR = 5
+end
+
+struct turso_extension_text_t
+  subtype::Cint           # turso_extension_text_subtype_t
+  text::Ptr{UInt8}
+  len::UInt32
+end
+
+struct turso_extension_blob_t
+  data::Ptr{UInt8}
+  size::UInt64
+end
+
+# Exactly 16 bytes: Cint tag at offset 0, 8-byte payload at offset 8 (Julia
+# auto-pads Cint(4) + pad(4) + Int64(8)), matching C `{ enum(4) + pad(4) + union(8) }`.
+struct turso_value_t
+  value_type::Cint
+  payload::Int64          # reinterpret per value_type (Int64 / Float64-bits / pointer)
+end
+
+value_int(v::Int64)     = turso_value_t(Cint(Int(EXT_INTEGER)), v)
+value_float(v::Float64) = turso_value_t(Cint(Int(EXT_FLOAT)), reinterpret(Int64, v))
+value_null()            = turso_value_t(Cint(Int(EXT_NULL)), Int64(0))
+value_ptr(tag::ExtValueType, p::Ptr) = turso_value_t(Cint(Int(tag)), Int64(reinterpret(UInt64, p)))
+
+# context lives in the Julia registry; context_destructor is C_NULL, value_destructor
+# is a real cfunction so Turso can free our heap-allocated TEXT/BLOB results after copying.
+function register_scalar_function(conn::Ptr{Cvoid}, name::AbstractString, argc::Int32,
+                                  deterministic::Bool, context::UInt,
+                                  callback::Ptr{Cvoid}, value_destructor::Ptr{Cvoid})
+  cname = Base.cconvert(Cstring, String(name))
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = GC.@preserve cname ccall((:turso_connection_register_scalar_function, libturso), Cint,
+      (Ptr{Cvoid}, Cstring, Int32, Bool, Csize_t, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Ptr{Cchar}}),
+      conn, Base.unsafe_convert(Cstring, cname), argc, deterministic,
+      Csize_t(context), callback, C_NULL, value_destructor, err)
+  return StatusCode(code), err[]
+end
+
+function unregister_function(conn::Ptr{Cvoid}, name::AbstractString)
+  cname = Base.cconvert(Cstring, String(name))
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = GC.@preserve cname ccall((:turso_connection_unregister_function, libturso), Cint,
+      (Ptr{Cvoid}, Cstring, Ptr{Ptr{Cchar}}),
+      conn, Base.unsafe_convert(Cstring, cname), err)
+  return StatusCode(code), err[]
+end
+
 end # module C

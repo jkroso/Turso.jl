@@ -42,6 +42,11 @@ Base.isopen(d::DB) = !(@atomic d.closed)
 
 function Base.close(d::DB)
   (@atomicswap d.closed = true) && return d
+  for (key, nm) in d.scalars
+    try C.unregister_function(d.conn, nm) catch end
+    delete!(_SCALAR_REGISTRY, key)
+  end
+  empty!(d.scalars)
   C.connection_close(d.conn)   # ignore status — must not throw in finalizer
   C.connection_deinit(d.conn)
   C.database_deinit(d.db)

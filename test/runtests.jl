@@ -16,4 +16,5 @@ using Turso
   include("test_meta.jl")
   include("test_tables.jl")
   include("test_transaction.jl")
+  include("test_functions.jl")
 end

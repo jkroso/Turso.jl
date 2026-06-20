@@ -18,3 +18,11 @@ function check(code::C.StatusCode, errptr::Ptr{Cchar}; ok=(C.TURSO_OK,))
     code in ok && return code
     throw(TursoException(code, C.take_error(errptr)))
 end
+
+# Roots Julia callables registered as SQL scalar/aggregate functions so they
+# survive GC for as long as a connection references them. Defined here (early in
+# include order) so `Base.close` in db.jl can clean up before functions.jl loads.
+# Keyed by a monotonically increasing integer passed to the C side as `context`.
+const _SCALAR_REGISTRY = Dict{Int,Any}()
+const _REG_COUNTER = Ref{Int}(0)
+_next_key() = (_REG_COUNTER[] += 1; _REG_COUNTER[])
