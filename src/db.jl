@@ -1,0 +1,56 @@
+import DBInterface
+
+mutable struct DB
+  db::Ptr{Cvoid}
+  conn::Ptr{Cvoid}
+  lock::ReentrantLock
+  closed::Bool
+  path::String
+  scalars::Dict{Int,Any}
+  aggregates::Dict{Int,Any}
+  collations::Dict{Int,Any}
+
+  function DB(path::AbstractString=":memory:";
+              vfs=nothing, experimental_features=nothing, busy_timeout=nothing)
+    code, dbp, err = C.database_new(String(path); vfs, experimental_features)
+    check(code, err)
+    code, err = C.database_open(dbp)
+    try
+      check(code, err)
+    catch e
+      C.database_deinit(dbp); rethrow()
+    end
+    code, conn, err = C.database_connect(dbp)
+    try
+      check(code, err)
+    catch e
+      C.database_deinit(dbp); rethrow()
+    end
+    if busy_timeout !== nothing
+      ccall((:turso_connection_set_busy_timeout_ms, libturso), Cvoid,
+            (Ptr{Cvoid}, Int64), conn, Int64(busy_timeout))
+    end
+    d = new(dbp, conn, ReentrantLock(), false, String(path),
+            Dict{Int,Any}(), Dict{Int,Any}(), Dict{Int,Any}())
+    finalizer(close, d)
+    d
+  end
+end
+
+Base.isopen(d::DB) = !d.closed
+
+function Base.close(d::DB)
+  d.closed && return d
+  d.closed = true
+  C.connection_close(d.conn)   # ignore status — must not throw in finalizer
+  C.connection_deinit(d.conn)
+  C.database_deinit(d.db)
+  d.conn = C_NULL
+  d.db = C_NULL
+  d
+end
+
+conn(d::DB) = d.closed ? throw(ArgumentError("DB is closed")) : d.conn
+
+DBInterface.connect(::Type{DB}, path::AbstractString=":memory:"; kw...) = DB(path; kw...)
+DBInterface.close!(d::DB) = close(d)
