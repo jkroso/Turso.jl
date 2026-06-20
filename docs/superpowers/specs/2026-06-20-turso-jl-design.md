@@ -65,7 +65,7 @@ Value types (`turso_type_t`): `UNKNOWN=0`, `INTEGER=1`, `REAL=2`, `TEXT=3`, `BLO
 
 | Component | Wraps | Responsibility |
 |---|---|---|
-| `Turso.DB` | `turso_database_t*` + `turso_connection_t*` | open+connect, lifecycle, registered-function roots, access lock, `closed` flag |
+| `Turso.DB` | `turso_database_t*` + `turso_connection_t*` | open+connect, lifecycle, registered-function roots, atomic `closed` flag (see §11 — no lock) |
 | `Turso.Stmt` | `turso_statement_t*` | prepared statement; holds bound TEXT/BLOB buffers alive; reset/reuse; finalize/deinit |
 | `Turso.Query` | a `Stmt` + cursor state + column metadata | `Tables.jl` row source; eagerly copies each row before pointers invalidate |
 | `Turso.TursoException` | status code + message | raised on any non-OK status; frees the C error string |
@@ -155,7 +155,9 @@ Turso.jl/
 
 ## 11. Concurrency
 
-A connection must be used exclusively. `Turso.DB` holds a `ReentrantLock` used to serialize statement operations against a single `DB`, preventing the most common accidental concurrent-use bug. Sharing a `DB` across threads is otherwise the caller's responsibility and will be documented. This is not a substitute for a connection pool (future work).
+A connection must be used exclusively. A `Turso.DB` wraps exactly one Turso connection, and that connection must **not** be used concurrently from multiple threads or tasks — serializing access is the caller's responsibility. This mirrors Turso's own C contract ("the connection must be used exclusively and can't be accessed concurrently") and matches `SQLite.jl`'s stance. A connection pool is future work.
+
+> **Revised during implementation (final review).** The original design had `Turso.DB` hold a `ReentrantLock` to "serialize statement operations." That was dropped: a lock cannot be held cleanly across the package's lazily-iterated `Query` cursors (it would need to span the entire prepare→iterate→finalize lifetime), so a partial lock would imply a thread-safety guarantee it does not actually provide. v0.1.0 instead documents the single-threaded/caller-responsibility contract explicitly (see the README "Limitations" section). The `DB` struct holds no lock field.
 
 ## 12. Testing
 
