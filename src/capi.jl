@@ -188,4 +188,20 @@ end
 statement_deinit(stmt::Ptr{Cvoid}) =
   ccall((:turso_statement_deinit, libturso), Cvoid, (Ptr{Cvoid},), stmt)
 
+last_insert_rowid(conn::Ptr{Cvoid}) =
+  ccall((:turso_connection_last_insert_rowid, libturso), Int64, (Ptr{Cvoid},), conn)
+
+function prepare_first(conn::Ptr{Cvoid}, sql::AbstractString)
+  csql = Base.cconvert(Cstring, String(sql))
+  stmt = Ref{Ptr{Cvoid}}(C_NULL)
+  tail = Ref{Csize_t}(0)
+  err  = Ref{Ptr{Cchar}}(C_NULL)
+  GC.@preserve csql begin
+    code = ccall((:turso_connection_prepare_first, libturso), Cint,
+                 (Ptr{Cvoid}, Cstring, Ptr{Ptr{Cvoid}}, Ptr{Csize_t}, Ptr{Ptr{Cchar}}),
+                 conn, Base.unsafe_convert(Cstring, csql), stmt, tail, err)
+  end
+  return StatusCode(code), stmt[], Int(tail[]), err[]
+end
+
 end # module C
