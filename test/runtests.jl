@@ -9,4 +9,5 @@ using Turso
   end
 
   include("test_capi.jl")
+  include("test_errors.jl")
 end

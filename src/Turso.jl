@@ -2,6 +2,7 @@ module Turso
 
 include("libturso.jl")
 include("capi.jl")
+include("types.jl")
 
 """
     Turso.turso_version() -> String
@@ -9,6 +10,8 @@ include("capi.jl")
 Return the semantic version of the linked Turso native library.
 """
 turso_version() = unsafe_string(ccall((:turso_version, libturso), Cstring, ()))
+
+export TursoException
 
 function __init__()
   code, err = C.setup()
