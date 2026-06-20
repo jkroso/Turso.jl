@@ -1,15 +1,21 @@
 module Turso
 
 include("libturso.jl")
+include("capi.jl")
 
 """
     Turso.turso_version() -> String
 
 Return the semantic version of the linked Turso native library.
 """
-function turso_version()
-    ptr = ccall((:turso_version, libturso), Cstring, ())
-    return unsafe_string(ptr)   # static string, do NOT free
+turso_version() = unsafe_string(ccall((:turso_version, libturso), Cstring, ()))
+
+function __init__()
+  code, err = C.setup()
+  if code != C.TURSO_OK
+    msg = C.take_error(err)
+    error("turso_setup failed ($(code))" * (msg === nothing ? "" : ": $msg"))
+  end
 end
 
 end # module
