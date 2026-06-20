@@ -49,7 +49,7 @@ function Base.close(d::DB)
   d
 end
 
-conn(d::DB) = (@atomic d.closed) ? throw(ArgumentError("DB is closed")) : d.conn
+_conn(d::DB) = (@atomic d.closed) ? throw(ArgumentError("DB is closed")) : d.conn
 
 DBInterface.connect(::Type{DB}, path::AbstractString=":memory:"; kw...) = DB(path; kw...)
 DBInterface.close!(d::DB) = close(d)
