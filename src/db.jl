@@ -4,7 +4,7 @@ mutable struct DB
   db::Ptr{Cvoid}
   conn::Ptr{Cvoid}
   lock::ReentrantLock
-  closed::Bool
+  @atomic closed::Bool
   path::String
   scalars::Dict{Int,Any}
   aggregates::Dict{Int,Any}
@@ -37,11 +37,10 @@ mutable struct DB
   end
 end
 
-Base.isopen(d::DB) = !d.closed
+Base.isopen(d::DB) = !(@atomic d.closed)
 
 function Base.close(d::DB)
-  d.closed && return d
-  d.closed = true
+  (@atomicswap d.closed = true) && return d
   C.connection_close(d.conn)   # ignore status — must not throw in finalizer
   C.connection_deinit(d.conn)
   C.database_deinit(d.db)
@@ -50,7 +49,7 @@ function Base.close(d::DB)
   d
 end
 
-_conn(d::DB) = d.closed ? throw(ArgumentError("DB is closed")) : d.conn
+conn(d::DB) = (@atomic d.closed) ? throw(ArgumentError("DB is closed")) : d.conn
 
 DBInterface.connect(::Type{DB}, path::AbstractString=":memory:"; kw...) = DB(path; kw...)
 DBInterface.close!(d::DB) = close(d)
