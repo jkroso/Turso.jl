@@ -1,0 +1,16 @@
+# Examples
+
+Runnable demonstrations of Turso.jl. Build the native library once
+(`julia --project=. deps/build.jl`), then run any example from the package root:
+
+```bash
+julia --project=. examples/01_quickstart.jl
+```
+
+| File | Shows |
+|------|-------|
+| `01_quickstart.jl` | connect, create, insert with params, iterate/collect results, `lastrowid` |
+| `02_parameters_and_types.jl` | positional + named params, value-type mapping, prepared-statement reuse |
+| `03_tables_integration.jl` | Tables.jl `columntable` / `rowtable` |
+| `04_transactions.jl` | `Turso.transaction` commit and rollback-on-error |
+| `05_custom_functions.jl` | custom scalar function, aggregate, and collation |
