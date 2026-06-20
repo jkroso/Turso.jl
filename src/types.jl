@@ -33,3 +33,7 @@ _next_key() = (_REG_COUNTER[] += 1; _REG_COUNTER[])
 # final). Defined here so `Base.close` in db.jl can drop spec slots on close.
 const _AGG_SPECS = Dict{Int,NamedTuple{(:init,:step,:final),Tuple{Any,Any,Any}}}()
 const _AGG_STATES = Dict{Ptr{Cvoid},Any}()
+
+# Collation registry: keys are the integer context passed to C; values are the
+# Julia comparison callables.
+const _COLLATION_REGISTRY = Dict{Int,Any}()

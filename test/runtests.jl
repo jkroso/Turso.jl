@@ -18,4 +18,5 @@ using Turso
   include("test_transaction.jl")
   include("test_functions.jl")
   include("test_aggregates.jl")
+  include("test_collation.jl")
 end

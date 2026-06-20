@@ -212,3 +212,51 @@ function register_aggregate_function(db::DB, name::AbstractString;
   check(code, err)
   return name
 end
+
+# Custom collations: register a Julia comparison callable as a SQL COLLATE via a
+# @cfunction trampoline. The callable receives two Strings and returns an integer
+# (<0, 0, >0). State lives in `_COLLATION_REGISTRY` (types.jl) keyed by an integer
+# passed to C as the `context` (uintptr). `db.collations` roots entries; `Base.close`
+# unregisters and drops registry slots.
+
+function collation_trampoline(context::Csize_t, lptr::Ptr{UInt8}, llen::Csize_t,
+                              rptr::Ptr{UInt8}, rlen::Csize_t)::Int32
+  cmpf = _COLLATION_REGISTRY[Int(context)]
+  left  = unsafe_string(lptr, Int(llen))
+  right = unsafe_string(rptr, Int(rlen))
+  try
+    Int32(sign(cmpf(left, right)))
+  catch
+    Int32(0)
+  end
+end
+
+"""
+    register_collation(db::DB, name, cmp) -> name
+
+Register the Julia callable `cmp(a::String, b::String)::Int` as the SQL collation
+`name` on `db`. Returns `<0/0/>0` to indicate ordering. Unregistered on `close`.
+"""
+function register_collation(db::DB, name::AbstractString, cmp)
+  key = _next_key()
+  _COLLATION_REGISTRY[key] = cmp
+  db.collations[key] = name
+  cb = @cfunction(collation_trampoline, Int32, (Csize_t, Ptr{UInt8}, Csize_t, Ptr{UInt8}, Csize_t))
+  code, err = C.register_collation(_conn(db), name, UInt(key), cb)
+  check(code, err)
+  return name
+end
+
+"""
+    enable_load_extension(db::DB, enabled::Bool=true) -> nothing
+
+Enable or disable native extension loading on `db`.
+"""
+enable_load_extension(db::DB, enabled::Bool=true) = (check(C.enable_load_extension(_conn(db), enabled)...); nothing)
+
+"""
+    load_extension(db::DB, path) -> nothing
+
+Load a native extension from `path`. Throws `TursoException` on failure.
+"""
+load_extension(db::DB, path::AbstractString) = (check(C.load_extension(_conn(db), path)...); nothing)

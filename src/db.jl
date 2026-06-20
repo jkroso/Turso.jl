@@ -52,6 +52,11 @@ function Base.close(d::DB)
     delete!(_AGG_SPECS, key)
   end
   empty!(d.aggregates)
+  for (key, nm) in d.collations
+    try C.unregister_collation(d.conn, nm) catch end
+    delete!(_COLLATION_REGISTRY, key)
+  end
+  empty!(d.collations)
   C.connection_close(d.conn)   # ignore status — must not throw in finalizer
   C.connection_deinit(d.conn)
   C.database_deinit(d.db)

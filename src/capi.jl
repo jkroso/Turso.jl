@@ -289,4 +289,42 @@ function unregister_function(conn::Ptr{Cvoid}, name::AbstractString)
   return StatusCode(code), err[]
 end
 
+# turso_collation_function_t: Int32 (uintptr context, uint8* left, size_t left_len,
+#                                    uint8* right, size_t right_len)
+# register takes (conn, name, context::uintptr, callback, context_destructor, err)
+function register_collation(conn::Ptr{Cvoid}, name::AbstractString, context::UInt,
+                            callback::Ptr{Cvoid})
+  cname = Base.cconvert(Cstring, String(name))
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = GC.@preserve cname ccall((:turso_connection_register_collation, libturso), Cint,
+      (Ptr{Cvoid}, Cstring, Csize_t, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Ptr{Cchar}}),
+      conn, Base.unsafe_convert(Cstring, cname), Csize_t(context), callback, C_NULL, err)
+  return StatusCode(code), err[]
+end
+
+function unregister_collation(conn::Ptr{Cvoid}, name::AbstractString)
+  cname = Base.cconvert(Cstring, String(name))
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = GC.@preserve cname ccall((:turso_connection_unregister_collation, libturso), Cint,
+      (Ptr{Cvoid}, Cstring, Ptr{Ptr{Cchar}}),
+      conn, Base.unsafe_convert(Cstring, cname), err)
+  return StatusCode(code), err[]
+end
+
+function enable_load_extension(conn::Ptr{Cvoid}, enabled::Bool)
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = ccall((:turso_connection_enable_load_extension, libturso), Cint,
+               (Ptr{Cvoid}, Bool, Ptr{Ptr{Cchar}}), conn, enabled, err)
+  return StatusCode(code), err[]
+end
+
+function load_extension(conn::Ptr{Cvoid}, path::AbstractString)
+  cpath = Base.cconvert(Cstring, String(path))
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = GC.@preserve cpath ccall((:turso_connection_load_extension, libturso), Cint,
+      (Ptr{Cvoid}, Cstring, Ptr{Ptr{Cchar}}),
+      conn, Base.unsafe_convert(Cstring, cpath), err)
+  return StatusCode(code), err[]
+end
+
 end # module C
