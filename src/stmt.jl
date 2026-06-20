@@ -26,7 +26,7 @@ function Base.close(s::Stmt)
   s
 end
 
-function column_names(s::Stmt)
+function _column_names(s::Stmt)
   n = C.column_count(s.ptr)
   map(0:n-1) do i
     p = ccall((:turso_statement_column_name, libturso), Ptr{Cchar},
@@ -41,7 +41,7 @@ function column_names(s::Stmt)
   end
 end
 
-function read_value(s::Stmt, i0::Integer)
+function _read_value(s::Stmt, i0::Integer)
   k = C.row_value_kind(s.ptr, i0)
   if k == C.TURSO_TYPE_INTEGER
     C.row_value_int(s.ptr, i0)
@@ -66,9 +66,9 @@ mutable struct Query
 end
 
 function DBInterface.execute(s::Stmt, params=())
-  reset!(s)
-  bind_all!(s, params)
-  names = column_names(s)
+  _reset!(s)
+  _bind_all!(s, params)
+  names = _column_names(s)
   ncol  = C.column_count(s.ptr)
   code, err = C.statement_step(s.ptr)  # eager first step: runs DDL/DML, fetches first row
   (code == C.TURSO_ROW || code == C.TURSO_DONE) || check(code, err)
@@ -87,7 +87,7 @@ function Base.iterate(q::Query, advance::Bool=false)
     q.status = code
   end
   q.status == C.TURSO_DONE && return nothing
-  vals = ntuple(j -> read_value(q.stmt, j-1), q.ncol)
+  vals = ntuple(j -> _read_value(q.stmt, j-1), q.ncol)
   (NamedTuple{Tuple(q.names)}(vals), true)
 end
 
@@ -95,5 +95,5 @@ Base.IteratorSize(::Type{Query}) = Base.SizeUnknown()
 Base.eltype(::Type{Query}) = NamedTuple
 
 # Replaced with real implementations in Task 7.
-reset!(s::Stmt) = nothing
-bind_all!(s::Stmt, params) = (isempty(params) || error("parameter binding lands in Task 7"))
+_reset!(s::Stmt) = nothing
+_bind_all!(s::Stmt, params) = (isempty(params) || error("parameter binding lands in Task 7"))
