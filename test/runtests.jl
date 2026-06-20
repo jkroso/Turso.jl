@@ -2,8 +2,8 @@ using Kip
 @use Test: @test, @testset, @test_throws
 @use DBInterface
 @use Tables
-@use "../src/Turso.jl" => Turso
-@use "../src/types.jl" check
+@use "../main.jl" => Turso
+@use "../main.jl" check
 const C = Turso.C
 const TursoException = Turso.TursoException
 

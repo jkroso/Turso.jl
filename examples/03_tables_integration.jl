@@ -4,7 +4,7 @@
 #     julia examples/03_tables_integration.jl
 
 using Kip
-@use "../src/Turso.jl" => Turso
+@use "../main.jl" => Turso
 @use DBInterface
 @use Tables
 

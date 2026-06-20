@@ -5,8 +5,8 @@ SQLite-compatible database written in Rust. Implements `DBInterface.jl` and `Tab
 mirroring `SQLite.jl`.
 
 > **Loaded with [Kip](https://github.com/jkroso/Kip.jl)** — no `Project.toml`, no
-> `module` wrappers; each file under `src/` is its own module and dependencies are
-> pulled in with `@use`.
+> `module` wrappers. The library is `main.jl` (the high-level API) plus `capi.jl`
+> (the raw C ABI); dependencies are pulled in with `@use`.
 >
 > **Build requirement (v1):** the native `turso_sdk_kit` C library is compiled from
 > source, so a Rust toolchain (`cargo`) must be installed. A prebuilt JLL is planned.
@@ -17,7 +17,7 @@ mirroring `SQLite.jl`.
 
 ```julia
 using Kip
-@use "github.com/<your-fork>/Turso.jl" => Turso   # or a local checkout: @use "./src/Turso.jl" => Turso
+@use "github.com/<your-fork>/Turso.jl" => Turso   # or a local checkout: @use "./main.jl" => Turso
 @use DBInterface
 @use Tables
 
@@ -118,7 +118,7 @@ Loaded with [Kip](https://github.com/jkroso/Kip.jl). Add `using Kip` to your
 `~/.julia/config/startup.jl`, then reference the package by URL or local path:
 
 ```julia
-@use "github.com/<your-fork>/Turso.jl" => Turso   # or: @use "./path/to/Turso.jl/src/Turso.jl" => Turso
+@use "github.com/<your-fork>/Turso.jl" => Turso   # or: @use "./path/to/Turso.jl/main.jl" => Turso
 ```
 
 A Rust toolchain is required to build the native library (until a prebuilt JLL is

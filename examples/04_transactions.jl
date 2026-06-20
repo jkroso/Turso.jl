@@ -3,7 +3,7 @@
 #     julia examples/04_transactions.jl
 
 using Kip
-@use "../src/Turso.jl" => Turso
+@use "../main.jl" => Turso
 @use DBInterface
 
 db = DBInterface.connect(Turso.DB, ":memory:")

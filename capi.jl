@@ -1,9 +1,13 @@
 # Raw 1:1 bindings over `turso.h` (crate `turso_sdk_kit`). Opaque handles are
 # `Ptr{Cvoid}`. Functions return raw status codes and out-pointers; the
 # high-level layer turns non-OK statuses into exceptions. Loaded as the `C`
-# module by the rest of the package (`@use "./capi" => C`).
+# module by main.jl (`@use "./capi" => C`).
 
-@use "./libturso" libturso
+# Resolve the native library path written by deps/build.jl.
+let f = joinpath(@dirname, "deps", "deps.jl")
+  isfile(f) || error("Turso native library not built. Run `julia deps/build.jl` first.")
+  include(f)   # defines `const libturso`
+end
 
 turso_version() = unsafe_string(ccall((:turso_version, libturso), Cstring, ()))
 

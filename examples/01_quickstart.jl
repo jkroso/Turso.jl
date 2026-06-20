@@ -4,7 +4,7 @@
 #     julia examples/01_quickstart.jl
 
 using Kip
-@use "../src/Turso.jl" => Turso
+@use "../main.jl" => Turso
 @use DBInterface
 
 # An in-memory database (use a file path for persistence, e.g. "data.db").
