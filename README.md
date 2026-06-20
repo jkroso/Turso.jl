@@ -1,0 +1,113 @@
+# Turso.jl
+
+A Julia wrapper around [Turso](https://github.com/tursodatabase/turso), an in-process,
+SQLite-compatible database written in Rust. Implements `DBInterface.jl` and `Tables.jl`,
+mirroring `SQLite.jl`.
+
+> **Build requirement (v1):** building the package compiles Turso's `turso_sdk_kit`
+> C library from source, so a Rust toolchain (`cargo`) must be installed. A prebuilt
+> JLL is planned. Native library is pinned to Turso `v0.7.0-pre.10`.
+>
+> After cloning, run `julia --project deps/build.jl` to compile the native library.
+
+## Quick start
+
+```julia
+using Turso, DBInterface, Tables
+
+db = DBInterface.connect(Turso.DB, ":memory:")          # or a file path
+DBInterface.execute(db, "CREATE TABLE person (id INTEGER, name TEXT)")
+DBInterface.execute(db, "INSERT INTO person VALUES (?, ?)", (1, "Ada"))
+
+for row in DBInterface.execute(db, "SELECT id, name FROM person")
+    println(row.id, " => ", row.name)
+end
+
+Tables.columntable(DBInterface.execute(db, "SELECT * FROM person"))   # NamedTuple of cols
+
+Turso.transaction(db) do
+    DBInterface.execute(db, "INSERT INTO person VALUES (?, ?)", (2, "Alan"))
+end
+
+Turso.register_scalar_function(db, "shout", s -> uppercase(s); nargs=1)
+only(collect(DBInterface.execute(db, "SELECT shout('hi') AS y"))).y     # "HI"
+
+close(db)
+```
+
+## API reference
+
+### Connection
+
+```julia
+db = DBInterface.connect(Turso.DB, path)            # path may be ":memory:"
+db = Turso.DB(path; vfs=nothing, experimental_features=nothing, busy_timeout=nothing)
+close(db)
+```
+
+### Execute
+
+```julia
+result = DBInterface.execute(db, sql)               # returns iterable Query of NamedTuples
+result = DBInterface.execute(db, sql, params)       # positional: Vector/Tuple; named: NamedTuple/Dict
+```
+
+### Metadata
+
+```julia
+DBInterface.lastrowid(db)   # rowid of the last INSERT
+Turso.changes(db)           # number of rows changed by the last DML statement
+Turso.executescript(db, sql) # execute multiple semicolon-separated statements
+```
+
+### Tables.jl integration
+
+```julia
+Tables.columntable(result)  # NamedTuple of column vectors
+Tables.rowtable(result)     # Vector of NamedTuples
+```
+
+### Transactions
+
+```julia
+Turso.transaction(db) do
+    # statements inside a BEGIN / COMMIT block; ROLLBACK on exception
+end
+```
+
+### Custom functions
+
+```julia
+# Scalar
+Turso.register_scalar_function(db, "name", f; nargs=-1, deterministic=false)
+
+# Aggregate
+Turso.register_aggregate_function(db, "name";
+    init  = () -> initial_state,
+    step  = (state, args...) -> new_state,
+    final = state -> result,
+    nargs = -1)
+
+# Collation
+Turso.register_collation(db, "name", (a, b) -> cmp(a, b))
+```
+
+### Extensions
+
+```julia
+Turso.enable_load_extension(db, true)
+Turso.load_extension(db, "/path/to/extension")
+```
+
+## Installation
+
+The package is not yet registered. Install it from a local clone:
+
+```julia
+using Pkg
+Pkg.develop(path="/path/to/Turso.jl")   # or Pkg.add(url="<your fork URL>")
+```
+
+A Rust toolchain is required to build the native library (until a prebuilt JLL
+is published). Install it from <https://rustup.rs/>, then build the native
+library once with `julia --project deps/build.jl`.
