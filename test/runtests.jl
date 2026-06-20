@@ -1,0 +1,10 @@
+using Test
+using Turso
+
+@testset "Turso.jl" begin
+    @testset "native library loads" begin
+        v = Turso.turso_version()
+        @test v isa String
+        @test occursin(r"^\d+\.\d+\.\d+", v)
+    end
+end

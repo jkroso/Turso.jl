@@ -1,0 +1,22 @@
+name = "Turso"
+uuid = "283d5ae8-584c-43fc-bd14-592efb0b71e4"
+version = "0.1.0"
+authors = ["Jake Rosoman"]
+
+[deps]
+DBInterface = "a10d1c49-ce27-4219-8d33-6db1a4562965"
+Libdl = "8f399da3-3557-5675-b5ff-fb832c97cbdb"
+Scratch = "6c6a2e73-6563-6170-7368-637461726353"
+Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
+
+[compat]
+julia = "1.10"
+DBInterface = "2"
+Tables = "1"
+Scratch = "1"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]

@@ -1,0 +1,5 @@
+/deps/deps.jl
+/Manifest.toml
+*.dylib
+*.so
+*.dll
