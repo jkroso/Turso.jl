@@ -11,4 +11,5 @@ using Turso
   include("test_capi.jl")
   include("test_errors.jl")
   include("test_db.jl")
+  include("test_query.jl")
 end
