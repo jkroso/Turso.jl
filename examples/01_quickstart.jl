@@ -1,9 +1,11 @@
 # 01 — Quick start: connect, create, insert, query.
 #
 # Run from the package root:
-#     julia --project=. examples/01_quickstart.jl
+#     julia examples/01_quickstart.jl
 
-using Turso, DBInterface
+using Kip
+@use "../src/Turso.jl" => Turso
+@use DBInterface
 
 # An in-memory database (use a file path for persistence, e.g. "data.db").
 db = DBInterface.connect(Turso.DB, ":memory:")

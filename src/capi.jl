@@ -1,11 +1,11 @@
-"""
-Raw 1:1 bindings over `turso.h` (crate `turso_sdk_kit`). Opaque handles are
-`Ptr{Cvoid}`. Functions return raw status codes and out-pointers; the
-high-level layer turns non-OK statuses into exceptions.
-"""
-module C
+# Raw 1:1 bindings over `turso.h` (crate `turso_sdk_kit`). Opaque handles are
+# `Ptr{Cvoid}`. Functions return raw status codes and out-pointers; the
+# high-level layer turns non-OK statuses into exceptions. Loaded as the `C`
+# module by the rest of the package (`@use "./capi" => C`).
 
-import ..Turso: libturso
+@use "./libturso" libturso
+
+turso_version() = unsafe_string(ccall((:turso_version, libturso), Cstring, ()))
 
 @enum StatusCode::Cint begin
   TURSO_OK = 0
@@ -59,8 +59,8 @@ end
 """
     setup(; log_level=get(ENV, "TURSO_LOG", nothing)) -> (StatusCode, err_ptr)
 
-Global one-time Turso initialization. Called automatically from `Turso.__init__`;
-do not invoke again from user code.
+Global one-time Turso initialization. Called automatically from the package's
+init; do not invoke again from user code.
 """
 function setup(; log_level::Union{Nothing,AbstractString}=get(ENV, "TURSO_LOG", nothing))
   clvl = log_level === nothing ? nothing : Base.cconvert(Cstring, String(log_level))
@@ -72,6 +72,14 @@ function setup(; log_level::Union{Nothing,AbstractString}=get(ENV, "TURSO_LOG", 
                  (Ptr{turso_config_t}, Ptr{Ptr{Cchar}}), Ref(cfg), err)
   end
   return StatusCode(code), err[]
+end
+
+function __init__()
+  code, err = setup()
+  if code != TURSO_OK
+    msg = take_error(err)
+    error("turso_setup failed ($code)" * (msg === nothing ? "" : ": $msg"))
+  end
 end
 
 function database_new(path::AbstractString;
@@ -124,6 +132,10 @@ database_deinit(db::Ptr{Cvoid}) =
 connection_deinit(conn::Ptr{Cvoid}) =
   ccall((:turso_connection_deinit, libturso), Cvoid, (Ptr{Cvoid},), conn)
 
+set_busy_timeout_ms(conn::Ptr{Cvoid}, ms::Integer) =
+  ccall((:turso_connection_set_busy_timeout_ms, libturso), Cvoid,
+        (Ptr{Cvoid}, Int64), conn, Int64(ms))
+
 function prepare_single(conn::Ptr{Cvoid}, sql::AbstractString)
   csql = Base.cconvert(Cstring, String(sql))
   stmt = Ref{Ptr{Cvoid}}(C_NULL)
@@ -145,6 +157,16 @@ end
 
 column_count(stmt::Ptr{Cvoid}) =
   Int(ccall((:turso_statement_column_count, libturso), Int64, (Ptr{Cvoid},), stmt))
+
+# Column name at 0-based index, copied to a Julia String (the C string is freed);
+# `nothing` when unavailable.
+function column_name(stmt::Ptr{Cvoid}, i0::Integer)
+  p = ccall((:turso_statement_column_name, libturso), Ptr{Cchar}, (Ptr{Cvoid}, Csize_t), stmt, Csize_t(i0))
+  p == C_NULL && return nothing
+  s = unsafe_string(p)
+  ccall((:turso_str_deinit, libturso), Cvoid, (Ptr{Cchar},), p)
+  return s
+end
 
 row_value_kind(stmt::Ptr{Cvoid}, i0::Integer) =
   ValueType(ccall((:turso_statement_row_value_kind, libturso), Cint,
@@ -205,13 +227,42 @@ function prepare_first(conn::Ptr{Cvoid}, sql::AbstractString)
 end
 
 statement_n_change(stmt::Ptr{Cvoid}) =
-    ccall((:turso_statement_n_change, libturso), Int64, (Ptr{Cvoid},), stmt)
+  ccall((:turso_statement_n_change, libturso), Int64, (Ptr{Cvoid},), stmt)
 
-# --- Custom scalar functions (turso.h extension value ABI) ---------------------
+# Parameter binding (1-based positions). These return the raw status code; the
+# high-level layer keeps the bound TEXT/BLOB buffers alive via GC.@preserve.
+bind_null(stmt::Ptr{Cvoid}, pos::Integer) =
+  ccall((:turso_statement_bind_positional_null, libturso), Cint,
+        (Ptr{Cvoid}, Csize_t), stmt, Csize_t(pos))
+
+bind_int(stmt::Ptr{Cvoid}, pos::Integer, v::Int64) =
+  ccall((:turso_statement_bind_positional_int, libturso), Cint,
+        (Ptr{Cvoid}, Csize_t, Int64), stmt, Csize_t(pos), v)
+
+bind_double(stmt::Ptr{Cvoid}, pos::Integer, v::Float64) =
+  ccall((:turso_statement_bind_positional_double, libturso), Cint,
+        (Ptr{Cvoid}, Csize_t, Float64), stmt, Csize_t(pos), v)
+
+bind_text(stmt::Ptr{Cvoid}, pos::Integer, ptr::Ptr{UInt8}, len::Integer) =
+  ccall((:turso_statement_bind_positional_text, libturso), Cint,
+        (Ptr{Cvoid}, Csize_t, Ptr{Cchar}, Csize_t), stmt, Csize_t(pos), ptr, Csize_t(len))
+
+bind_blob(stmt::Ptr{Cvoid}, pos::Integer, ptr::Ptr{UInt8}, len::Integer) =
+  ccall((:turso_statement_bind_positional_blob, libturso), Cint,
+        (Ptr{Cvoid}, Csize_t, Ptr{Cchar}, Csize_t), stmt, Csize_t(pos), ptr, Csize_t(len))
+
+# 1-based position of a named parameter (the name must include its sigil), or -1.
+function named_position(stmt::Ptr{Cvoid}, name::AbstractString)
+  cname = Base.cconvert(Cstring, String(name))
+  GC.@preserve cname ccall((:turso_statement_named_position, libturso), Int64,
+    (Ptr{Cvoid}, Cstring), stmt, Base.unsafe_convert(Cstring, cname))
+end
+
+# --- Custom function extension value ABI (turso.h) -----------------------------
 #
 # Extension value types used by custom-function callbacks. DISTINCT from the row
 # `ValueType` enum above: these tag the `turso_value_t` passed to/returned from
-# a registered scalar function.
+# a registered scalar/aggregate function.
 @enum ExtValueType::Cint begin
   EXT_NULL = 0
   EXT_INTEGER = 1
@@ -326,5 +377,3 @@ function load_extension(conn::Ptr{Cvoid}, path::AbstractString)
       conn, Base.unsafe_convert(Cstring, cpath), err)
   return StatusCode(code), err[]
 end
-
-end # module C

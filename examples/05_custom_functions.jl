@@ -1,8 +1,10 @@
 # 05 — Extend SQL with Julia: scalar functions, aggregates, and collations.
 #
-#     julia --project=. examples/05_custom_functions.jl
+#     julia examples/05_custom_functions.jl
 
-using Turso, DBInterface
+using Kip
+@use "../src/Turso.jl" => Turso
+@use DBInterface
 
 db = DBInterface.connect(Turso.DB, ":memory:")
 

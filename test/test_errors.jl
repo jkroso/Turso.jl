@@ -1,6 +1,3 @@
-using Test
-import Turso: C
-using Turso: TursoException
 
 @testset "errors" begin
     _, db, _ = C.database_new(":memory:"); C.database_open(db)
@@ -8,7 +5,7 @@ using Turso: TursoException
     code, stmt, err = C.prepare_single(conn, "SELECT bogus syntax !!")
     @test code != C.TURSO_OK
     ex = try
-        Turso.check(code, err); nothing
+        check(code, err); nothing
     catch e
         e
     end

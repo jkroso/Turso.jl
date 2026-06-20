@@ -1,9 +1,12 @@
 # 03 — Tables.jl integration. Query results are a Tables.jl source, so they
 # flow into any Tables sink (columntable, rowtable, DataFrame, CSV, …).
 #
-#     julia --project=. examples/03_tables_integration.jl
+#     julia examples/03_tables_integration.jl
 
-using Turso, DBInterface, Tables
+using Kip
+@use "../src/Turso.jl" => Turso
+@use DBInterface
+@use Tables
 
 db = DBInterface.connect(Turso.DB, ":memory:")
 DBInterface.execute(db, "CREATE TABLE sales (item TEXT, qty INTEGER, price REAL)")

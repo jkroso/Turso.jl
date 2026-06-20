@@ -1,10 +1,11 @@
 # Examples
 
-Runnable demonstrations of Turso.jl. Build the native library once
-(`julia --project=. deps/build.jl`), then run any example from the package root:
+Runnable demonstrations of Turso.jl (loaded with [Kip](https://github.com/jkroso/Kip.jl)).
+Build the native library once (`julia deps/build.jl`), then run any example from the
+package root:
 
 ```bash
-julia --project=. examples/01_quickstart.jl
+julia examples/01_quickstart.jl
 ```
 
 | File | Shows |

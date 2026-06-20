@@ -1,6 +1,3 @@
-using Test
-using Turso
-import DBInterface
 
 @testset "collation" begin
   db = DBInterface.connect(Turso.DB, ":memory:")

@@ -1,8 +1,6 @@
-let depsjl = joinpath(@__DIR__, "..", "deps", "deps.jl")
-    if isfile(depsjl)
-        include(depsjl)            # defines `const libturso`
-    else
-        error("Turso native library not built. Run:\n" *
-              "    julia --project deps/build.jl")
-    end
+# Resolves the native turso_sdk_kit library path written by deps/build.jl, and
+# exposes it as `libturso` for the ccalls in capi.jl.
+let f = joinpath(@dirname, "..", "deps", "deps.jl")
+  isfile(f) || error("Turso native library not built. Run `julia deps/build.jl` first.")
+  include(f)   # defines `const libturso`
 end

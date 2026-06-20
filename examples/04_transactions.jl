@@ -1,8 +1,10 @@
 # 04 — Transactions: commit on success, roll back on error.
 #
-#     julia --project=. examples/04_transactions.jl
+#     julia examples/04_transactions.jl
 
-using Turso, DBInterface
+using Kip
+@use "../src/Turso.jl" => Turso
+@use DBInterface
 
 db = DBInterface.connect(Turso.DB, ":memory:")
 DBInterface.execute(db, "CREATE TABLE account (name TEXT, balance INTEGER)")

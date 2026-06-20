@@ -1,6 +1,3 @@
-using Test
-using Turso
-import DBInterface
 
 @testset "custom aggregate" begin
     db = DBInterface.connect(Turso.DB, ":memory:")

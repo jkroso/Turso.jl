@@ -1,5 +1,10 @@
+# Generated native-library path
 /deps/deps.jl
-/Manifest.toml
 *.dylib
 *.so
 *.dll
+
+# Kip writes a local dependency environment here when @use'ing registered
+# packages (DBInterface, Tables, …) for local test/example runs.
+/Project.toml
+/Manifest.toml

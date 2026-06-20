@@ -1,22 +1,19 @@
-using Test
-using Turso
+using Kip
+@use Test: @test, @testset, @test_throws
+@use DBInterface
+@use Tables
+@use "../src/Turso.jl" => Turso
+@use "../src/types.jl" check
+const C = Turso.C
+const TursoException = Turso.TursoException
 
 @testset "Turso.jl" begin
   @testset "native library loads" begin
-    v = Turso.turso_version()
-    @test v isa String
-    @test occursin(r"^\d+\.\d+\.\d+", v)
+    @test occursin(r"^\d+\.\d+\.\d+", Turso.turso_version())
   end
-
-  include("test_capi.jl")
-  include("test_errors.jl")
-  include("test_db.jl")
-  include("test_query.jl")
-  include("test_bind.jl")
-  include("test_meta.jl")
-  include("test_tables.jl")
-  include("test_transaction.jl")
-  include("test_functions.jl")
-  include("test_aggregates.jl")
-  include("test_collation.jl")
+  for f in ("test_capi.jl", "test_errors.jl", "test_db.jl", "test_query.jl",
+            "test_bind.jl", "test_meta.jl", "test_tables.jl", "test_transaction.jl",
+            "test_functions.jl", "test_aggregates.jl", "test_collation.jl")
+    include(f)
+  end
 end

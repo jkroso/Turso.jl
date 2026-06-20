@@ -4,16 +4,22 @@ A Julia wrapper around [Turso](https://github.com/tursodatabase/turso), an in-pr
 SQLite-compatible database written in Rust. Implements `DBInterface.jl` and `Tables.jl`,
 mirroring `SQLite.jl`.
 
-> **Build requirement (v1):** building the package compiles Turso's `turso_sdk_kit`
-> C library from source, so a Rust toolchain (`cargo`) must be installed. A prebuilt
-> JLL is planned. Native library is pinned to Turso `v0.7.0-pre.10`.
+> **Loaded with [Kip](https://github.com/jkroso/Kip.jl)** — no `Project.toml`, no
+> `module` wrappers; each file under `src/` is its own module and dependencies are
+> pulled in with `@use`.
 >
-> After cloning, run `julia --project deps/build.jl` to compile the native library.
+> **Build requirement (v1):** the native `turso_sdk_kit` C library is compiled from
+> source, so a Rust toolchain (`cargo`) must be installed. A prebuilt JLL is planned.
+> Native library pinned to Turso `v0.7.0-pre.10`. After cloning, run
+> `julia deps/build.jl` once to compile it.
 
 ## Quick start
 
 ```julia
-using Turso, DBInterface, Tables
+using Kip
+@use "github.com/<your-fork>/Turso.jl" => Turso   # or a local checkout: @use "./src/Turso.jl" => Turso
+@use DBInterface
+@use Tables
 
 db = DBInterface.connect(Turso.DB, ":memory:")          # or a file path
 DBInterface.execute(db, "CREATE TABLE person (id INTEGER, name TEXT)")
@@ -108,13 +114,16 @@ Turso.load_extension(db, "/path/to/extension")
 
 ## Installation
 
-The package is not yet registered. Install it from a local clone:
+Loaded with [Kip](https://github.com/jkroso/Kip.jl). Add `using Kip` to your
+`~/.julia/config/startup.jl`, then reference the package by URL or local path:
 
 ```julia
-using Pkg
-Pkg.develop(path="/path/to/Turso.jl")   # or Pkg.add(url="<your fork URL>")
+@use "github.com/<your-fork>/Turso.jl" => Turso   # or: @use "./path/to/Turso.jl/src/Turso.jl" => Turso
 ```
 
-A Rust toolchain is required to build the native library (until a prebuilt JLL
-is published). Install it from <https://rustup.rs/>, then build the native
-library once with `julia --project deps/build.jl`.
+A Rust toolchain is required to build the native library (until a prebuilt JLL is
+published). Install it from <https://rustup.rs/>, then build the library once:
+
+```bash
+julia deps/build.jl
+```

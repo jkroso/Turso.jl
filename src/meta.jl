@@ -1,7 +1,17 @@
-DBInterface.lastrowid(db::DB) = C.last_insert_rowid(_conn(db))
+@use "./capi" => C
+@use "./types" check
+@use "./db" DB connptr
+@use DBInterface
 
+DBInterface.lastrowid(db::DB) = C.last_insert_rowid(connptr(db))
+
+"""
+    executescript(db, sql) -> db
+
+Execute every `;`-separated statement in `sql`.
+"""
 function executescript(db::DB, sql::AbstractString)
-  conn = _conn(db)
+  conn = connptr(db)
   remaining = String(sql)
   while !isempty(strip(remaining))
     code, stmt, tail, err = C.prepare_first(conn, remaining)
@@ -27,4 +37,5 @@ function executescript(db::DB, sql::AbstractString)
   return db
 end
 
+"Row modifications made by the most recently executed statement on `db`."
 changes(db::DB) = db.last_changes

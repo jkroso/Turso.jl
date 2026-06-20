@@ -1,3 +1,12 @@
+@use "./db" DB
+@use DBInterface
+
+"""
+    transaction(f, db) -> f()
+
+Run `f` inside a transaction: `COMMIT` on success (returning `f()`'s value),
+`ROLLBACK` and rethrow on error.
+"""
 function transaction(f, db::DB)
   DBInterface.execute(db, "BEGIN")
   try

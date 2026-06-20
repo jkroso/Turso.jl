@@ -1,6 +1,3 @@
-using Test
-using Turso
-import DBInterface
 
 @testset "custom scalar function" begin
     # ABI guard: turso_value_t must be exactly 16 bytes or every call corrupts.

@@ -1,5 +1,3 @@
-using Test
-import Turso: C
 
 @testset "C layer: lifecycle" begin
   code, db, err = C.database_new(":memory:")

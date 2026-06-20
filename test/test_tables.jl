@@ -1,6 +1,3 @@
-using Test
-using Turso
-import DBInterface, Tables
 
 @testset "Tables.jl" begin
     db = DBInterface.connect(Turso.DB, ":memory:")

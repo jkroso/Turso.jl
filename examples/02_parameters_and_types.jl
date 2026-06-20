@@ -1,8 +1,10 @@
 # 02 — Parameter binding and value types.
 #
-#     julia --project=. examples/02_parameters_and_types.jl
+#     julia examples/02_parameters_and_types.jl
 
-using Turso, DBInterface
+using Kip
+@use "../src/Turso.jl" => Turso
+@use DBInterface
 
 db = DBInterface.connect(Turso.DB, ":memory:")
 DBInterface.execute(db, """
