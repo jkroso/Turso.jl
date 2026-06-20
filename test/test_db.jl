@@ -15,3 +15,9 @@
     close(db2)
   end
 end
+
+@testset "DB is a DBInterface.Connection" begin
+  db = Turso.DB(":memory:")
+  @test db isa DBInterface.Connection
+  close(db)
+end

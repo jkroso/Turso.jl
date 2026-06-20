@@ -51,7 +51,7 @@ const COLLATION_REGISTRY = Dict{Int,Any}()
 # A DB wraps one Turso connection which must NOT be used concurrently from
 # multiple threads/tasks — serialize access yourself (this mirrors Turso's C
 # contract and SQLite.jl).
-mutable struct DB
+mutable struct DB <: DBInterface.Connection
   db::Ptr{Cvoid}
   conn::Ptr{Cvoid}
   @atomic closed::Bool
