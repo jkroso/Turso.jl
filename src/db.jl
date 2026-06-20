@@ -47,6 +47,11 @@ function Base.close(d::DB)
     delete!(_SCALAR_REGISTRY, key)
   end
   empty!(d.scalars)
+  for (key, nm) in d.aggregates
+    try C.unregister_function(d.conn, nm) catch end
+    delete!(_AGG_SPECS, key)
+  end
+  empty!(d.aggregates)
   C.connection_close(d.conn)   # ignore status — must not throw in finalizer
   C.connection_deinit(d.conn)
   C.database_deinit(d.db)

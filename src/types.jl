@@ -26,3 +26,10 @@ end
 const _SCALAR_REGISTRY = Dict{Int,Any}()
 const _REG_COUNTER = Ref{Int}(0)
 _next_key() = (_REG_COUNTER[] += 1; _REG_COUNTER[])
+
+# Aggregate registries. `_AGG_SPECS` roots each registration's init/step/final
+# callables keyed by the integer `context`; `_AGG_STATES` holds the per-aggregation
+# Julia state keyed by the `turso_agg_ctx_t*` pointer (created in init, freed in
+# final). Defined here so `Base.close` in db.jl can drop spec slots on close.
+const _AGG_SPECS = Dict{Int,NamedTuple{(:init,:step,:final),Tuple{Any,Any,Any}}}()
+const _AGG_STATES = Dict{Ptr{Cvoid},Any}()

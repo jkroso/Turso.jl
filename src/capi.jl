@@ -258,6 +258,28 @@ function register_scalar_function(conn::Ptr{Cvoid}, name::AbstractString, argc::
   return StatusCode(code), err[]
 end
 
+# Per-aggregation context handed to init/step/final callbacks (turso_agg_ctx_t).
+# `state` is unused by us (we key Julia state by the ctx pointer instead), but the
+# layout must match the C struct so Turso can pass it back through step/final.
+struct turso_agg_ctx_t
+  state::Ptr{Cvoid}
+end
+
+# init/step/final are real cfunctions; context_destructor and aggregate_destructor
+# are C_NULL (per-aggregation Julia state is dropped in the `final` trampoline).
+function register_aggregate_function(conn::Ptr{Cvoid}, name::AbstractString, argc::Int32,
+                                     context::UInt, init::Ptr{Cvoid}, step::Ptr{Cvoid},
+                                     final::Ptr{Cvoid}, value_destructor::Ptr{Cvoid})
+  cname = Base.cconvert(Cstring, String(name))
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = GC.@preserve cname ccall((:turso_connection_register_aggregate_function, libturso), Cint,
+      (Ptr{Cvoid}, Cstring, Int32, Csize_t, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid},
+       Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Ptr{Cchar}}),
+      conn, Base.unsafe_convert(Cstring, cname), argc, Csize_t(context),
+      init, step, final, C_NULL, C_NULL, value_destructor, err)
+  return StatusCode(code), err[]
+end
+
 function unregister_function(conn::Ptr{Cvoid}, name::AbstractString)
   cname = Base.cconvert(Cstring, String(name))
   err = Ref{Ptr{Cchar}}(C_NULL)
