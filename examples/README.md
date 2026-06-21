@@ -15,3 +15,4 @@ julia examples/01_quickstart.jl
 | `03_tables_integration.jl` | Tables.jl `columntable` / `rowtable` |
 | `04_transactions.jl` | `Turso.transaction` commit and rollback-on-error |
 | `05_custom_functions.jl` | custom scalar function, aggregate, and collation |
+| `06_sync.jl` | replicate a local database against a Turso Cloud remote (requires the sync native library + a remote URL/token) |

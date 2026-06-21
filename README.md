@@ -41,6 +41,26 @@ only(collect(DBInterface.execute(db, "SELECT shout('hi') AS y"))).y     # "HI"
 close(db)
 ```
 
+## Sync (experimental)
+
+Turso's optional sync feature replicates a local database against a Turso Cloud
+remote. It lives in a separate module backed by a second native library
+(`libturso_sync`, built by `deps/build.jl`) and depends on `jkroso/HTTP.jl`:
+
+```julia
+@use "github.com/jkroso/Turso.jl/sync" SyncDB pull push
+@use DBInterface: connect, execute
+
+sdb = SyncDB("local.db"; remote_url="libsql://<db>.turso.io", auth_token=ENV["TURSO_TOKEN"])
+db  = connect(sdb)
+execute(db, "INSERT INTO t VALUES (1)")
+push(sdb)   # local → remote
+pull(sdb)   # remote → local
+```
+
+The base package has no sync or HTTP dependency; both load only when you
+`@use` the sync module.
+
 ## API reference
 
 ### Connection
