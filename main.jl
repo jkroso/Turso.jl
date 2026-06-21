@@ -60,6 +60,8 @@ mutable struct DB <: DBInterface.Connection
   aggregates::Dict{Int,Any}
   collations::Dict{Int,Any}
   last_changes::Int64
+  io_pump::Union{Nothing,Function}
+  owns_db::Bool
 
   function DB(path::AbstractString=":memory:";
               vfs=nothing, experimental_features=nothing, busy_timeout=nothing)
@@ -79,7 +81,18 @@ mutable struct DB <: DBInterface.Connection
     end
     busy_timeout === nothing || C.set_busy_timeout_ms(conn, busy_timeout)
     d = new(dbp, conn, false, String(path),
-            Dict{Int,Any}(), Dict{Int,Any}(), Dict{Int,Any}(), 0)
+            Dict{Int,Any}(), Dict{Int,Any}(), Dict{Int,Any}(), 0, nothing, true)
+    finalizer(close, d)
+    d
+  end
+
+  # Wrap an already-open connection (e.g. from the sync engine). This DB does
+  # NOT own the database handle — `close` will not deinit it; the owner does.
+  function DB(conn::Ptr{Cvoid}, path::AbstractString,
+              io_pump::Union{Nothing,Function}; busy_timeout=nothing)
+    busy_timeout === nothing || C.set_busy_timeout_ms(conn, busy_timeout)
+    d = new(C_NULL, conn, false, String(path),
+            Dict{Int,Any}(), Dict{Int,Any}(), Dict{Int,Any}(), 0, io_pump, false)
     finalizer(close, d)
     d
   end
@@ -106,7 +119,7 @@ function Base.close(d::DB)
   empty!(d.collations)
   C.connection_close(d.conn)   # ignore status — must not throw in finalizer
   C.connection_deinit(d.conn)
-  C.database_deinit(d.db)
+  d.owns_db && d.db != C_NULL && C.database_deinit(d.db)
   d.conn = C_NULL
   d.db = C_NULL
   d
@@ -226,12 +239,29 @@ mutable struct Query
   status::C.StatusCode  # status of the most recent step (ROW or DONE)
 end
 
+# Step a statement to its next ROW/DONE. On an async (synced) connection a step
+# can return TURSO_IO: pump the sync engine's IO queue, drive the statement's own
+# local IO, then re-step. For synchronous connections `io_pump === nothing` and
+# TURSO_IO never occurs, so this is a single step.
+function step!(stmt::Ptr{Cvoid}, db::DB)
+  while true
+    code, err = C.statement_step(stmt)
+    if code == C.TURSO_IO
+      db.io_pump === nothing && check(code, err)   # unexpected here → raise
+      db.io_pump()
+      check(C.statement_run_io(stmt)...; ok=(C.TURSO_OK, C.TURSO_DONE))
+      continue
+    end
+    return code, err
+  end
+end
+
 function DBInterface.execute(s::Stmt, params=())
   reset!(s)
   bindall!(s, params)
   names = column_names(s)
   ncol  = C.column_count(s.ptr)
-  code, err = C.statement_step(s.ptr)  # eager first step: runs DDL/DML, fetches first row
+  code, err = step!(s.ptr, s.db)  # eager first step: runs DDL/DML, fetches first row
   (code == C.TURSO_ROW || code == C.TURSO_DONE) || check(code, err)
   s.db.last_changes = C.statement_n_change(s.ptr)
   Query(s, names, ncol, code)
@@ -243,7 +273,7 @@ DBInterface.execute(db::DB, sql::AbstractString, params=()) =
 # advance=false on the first call (use the eager status); true thereafter (step before reading).
 function Base.iterate(q::Query, advance::Bool=false)
   if advance
-    code, err = C.statement_step(q.stmt.ptr)
+    code, err = step!(q.stmt.ptr, q.stmt.db)
     (code == C.TURSO_ROW || code == C.TURSO_DONE) || check(code, err)
     q.status = code
   end
@@ -287,7 +317,7 @@ function executescript(db::DB, sql::AbstractString)
     try
       if tail != 0
         while true
-          c, e = C.statement_step(stmt)
+          c, e = step!(stmt, db)
           c == C.TURSO_DONE && break
           c == C.TURSO_ROW && continue
           check(c, e)
