@@ -15,6 +15,11 @@
 
 const C = Turso.C
 
+# Like Turso.check, but frees sync error strings with the SYNC library's
+# allocator (each cdylib statically links its own Rust allocator).
+synccheck(code::C.StatusCode, err::Ptr{Cchar}; ok=(C.TURSO_OK,)) =
+  code in ok ? code : throw(Turso.TursoException(code, SC.take_error(err)))
+
 # libsql:// is an alias for an https endpoint.
 normalize_url(u::AbstractString) =
   startswith(u, "libsql://") ? "https://" * u[length("libsql://")+1:end] : String(u)
@@ -72,7 +77,7 @@ function SyncDB(path::AbstractString; remote_url::AbstractString,
       Csize_t(push_operations_threshold), Csize_t(pull_bytes_threshold))
     code, ptr, err = SC.database_new(db_cfg, sync_cfg)
   end
-  Turso.check(code, err)
+  synccheck(code, err)
   sdb = SyncDB(ptr, rstrip(base, '/'),
                auth_token === nothing ? nothing : String(auth_token),
                namespace === nothing ? nothing : String(namespace),
@@ -81,7 +86,7 @@ function SyncDB(path::AbstractString; remote_url::AbstractString,
   finalizer(close, sdb)
   # open-or-create with bootstrap.
   c, op, e = SC.database_create(ptr)
-  Turso.check(c, e)
+  synccheck(c, e)
   try
     drive!(sdb, op)
   finally
@@ -112,7 +117,7 @@ DBInterface.close!(sdb::SyncDB) = close(sdb)
 function drive!(sdb::SyncDB, op::Ptr{Cvoid})
   while true
     code, err = SC.operation_resume(op)
-    Turso.check(code, err; ok=(C.TURSO_OK, C.TURSO_IO, C.TURSO_DONE))
+    synccheck(code, err; ok=(C.TURSO_OK, C.TURSO_IO, C.TURSO_DONE))
     code == C.TURSO_DONE && return SC.operation_result_kind(op)
     code == C.TURSO_IO && process_io_queue!(sdb)
   end
@@ -122,7 +127,7 @@ end
 function process_io_queue!(sdb::SyncDB)
   while true
     code, item, err = SC.io_take_item(sdb.ptr)
-    Turso.check(code, err)
+    synccheck(code, err)
     item == C_NULL && break
     try
       handle_io_item(sdb, item)
@@ -130,7 +135,7 @@ function process_io_queue!(sdb::SyncDB)
       SC.io_item_deinit(item)
     end
   end
-  Turso.check(SC.io_step_callbacks(sdb.ptr)...)
+  synccheck(SC.io_step_callbacks(sdb.ptr)...)
 end
 
 function handle_io_item(sdb::SyncDB, item::Ptr{Cvoid})
@@ -215,7 +220,7 @@ end
 "Open a local connection to the synced database (a regular `Turso.DB`)."
 function DBInterface.connect(sdb::SyncDB)
   code, op, err = SC.database_connect(liveptr(sdb))
-  Turso.check(code, err)
+  synccheck(code, err)
   conn = Ptr{Cvoid}(C_NULL)
   try
     kind = drive!(sdb, op)
@@ -226,6 +231,8 @@ function DBInterface.connect(sdb::SyncDB)
   finally
     SC.operation_deinit(op)
   end
+  # Known limitation: closing this connection does not pump the sync IO queue,
+  # so IO the engine may enqueue during teardown is dropped (acceptable for v1).
   db = Turso.DB(conn, sdb.path, () -> process_io_queue!(sdb); busy_timeout=sdb.busy_timeout)
   push!(sdb.conns, db)
   db
@@ -239,7 +246,7 @@ Returns `true` if changes were applied, `false` if none were available.
 """
 function pull(sdb::SyncDB)
   code, waitop, err = SC.database_wait_changes(liveptr(sdb))
-  Turso.check(code, err)
+  synccheck(code, err)
   changes = Ptr{Cvoid}(C_NULL)
   try
     kind = drive!(sdb, waitop)
@@ -252,8 +259,8 @@ function pull(sdb::SyncDB)
   end
   changes == C_NULL && return false
   # apply_changes consumes `changes` (even on error) — never deinit it here.
-  code, applyop, err = SC.database_apply_changes(liveptr(sdb), changes)
-  Turso.check(code, err)
+  code, applyop, err = SC.apply_changes(liveptr(sdb), changes)
+  synccheck(code, err)
   try
     drive!(sdb, applyop)
   finally
@@ -265,7 +272,7 @@ end
 "Push local changes to the remote (does not fetch remote changes)."
 function push(sdb::SyncDB)
   code, op, err = SC.database_push_changes(liveptr(sdb))
-  Turso.check(code, err)
+  synccheck(code, err)
   try
     drive!(sdb, op)
   finally
@@ -277,7 +284,7 @@ end
 "Checkpoint the synced database's local WAL."
 function checkpoint(sdb::SyncDB)
   code, op, err = SC.database_checkpoint(liveptr(sdb))
-  Turso.check(code, err)
+  synccheck(code, err)
   try
     drive!(sdb, op)
   finally
@@ -289,7 +296,7 @@ end
 "Collect sync statistics as a `NamedTuple`."
 function stats(sdb::SyncDB)
   code, op, err = SC.database_stats(liveptr(sdb))
-  Turso.check(code, err)
+  synccheck(code, err)
   try
     kind = drive!(sdb, op)
     kind == SC.TURSO_ASYNC_RESULT_STATS ||

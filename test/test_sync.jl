@@ -93,6 +93,14 @@ end
         st = Sync.stats(a)
         @test st.network_sent_bytes >= 0
 
+        # Incremental round: exercises SC.apply_changes (Fix 1 regression test).
+        DBInterface.execute(dba, "INSERT INTO t VALUES (99)")
+        Sync.push(a)
+        applied = Sync.pull(b)
+        @test applied == true
+        rows2 = collect(DBInterface.execute(dbb, "SELECT x FROM t ORDER BY x"))
+        @test rows2 == [(x=42,), (x=99,)]
+
         close(dbb); close(b); close(dba); close(a)
       finally
         kill(proc)
