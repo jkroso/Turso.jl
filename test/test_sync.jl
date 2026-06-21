@@ -7,9 +7,10 @@
 function tursodb_path()
   depsfile = joinpath(@__DIR__, "..", "deps", "deps.jl")
   isfile(depsfile) || return nothing
-  m = Module(); Base.include(m, depsfile)
-  isdefined(m, :turso_srcdir) || return nothing
-  srcdir = getfield(m, :turso_srcdir)
+  content = read(depsfile, String)
+  m = match(r"turso_srcdir\s*=\s*\"([^\"]+)\"", content)
+  m === nothing && return nothing
+  srcdir = m.captures[1]
   bin = joinpath(srcdir, "target", "release", Sys.iswindows() ? "tursodb.exe" : "tursodb")
   isfile(bin) && return bin
   try
