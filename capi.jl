@@ -159,6 +159,15 @@ function statement_step(stmt::Ptr{Cvoid})
   return StatusCode(code), err[]
 end
 
+# Drive a statement's own local IO when the connection is in async mode
+# (synced connections). No-op-equivalent for synchronous connections.
+function statement_run_io(stmt::Ptr{Cvoid})
+  err = Ref{Ptr{Cchar}}(C_NULL)
+  code = ccall((:turso_statement_run_io, libturso), Cint,
+               (Ptr{Cvoid}, Ptr{Ptr{Cchar}}), stmt, err)
+  return StatusCode(code), err[]
+end
+
 column_count(stmt::Ptr{Cvoid}) =
   Int(ccall((:turso_statement_column_count, libturso), Int64, (Ptr{Cvoid},), stmt))
 
